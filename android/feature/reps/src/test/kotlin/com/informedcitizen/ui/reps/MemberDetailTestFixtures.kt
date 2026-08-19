@@ -73,9 +73,11 @@ internal fun legislationFixture(
  */
 internal fun loadedMemberDetailState(
     searchQuery: String = "",
+    bioguideId: String = "C000127",
+    name: String = "Maria Cantwell",
 ): MemberDetailUiState = MemberDetailUiState(
     isLoading = false,
-    member = memberFixture(),
+    member = memberFixture(bioguideId = bioguideId, name = name),
     sponsored = List(RECORD_DEPTH) { index ->
         legislationFixture("119-s-${1000 + index}", "Sponsored bill ${index + 1}")
     },

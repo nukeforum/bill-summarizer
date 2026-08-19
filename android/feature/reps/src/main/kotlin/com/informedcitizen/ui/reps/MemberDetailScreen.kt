@@ -149,13 +149,23 @@ internal fun MemberDetailContent(
     onVoteClick: (MemberVoteRow) -> Unit = {},
     onSearchQueryChange: (String) -> Unit = {},
 ) {
-    // Reset to the member's default tab when a different member loads
-    // (bioguideId changes); keep the user's tab choice within one member.
-    // Saved alongside the list state, which `rememberLazyListState` already
-    // persists: restoring a scroll offset without the tab it belongs to would
-    // apply one tab's position to another tab's rows after a rotation.
-    var tab by rememberSaveable(state.member?.bioguideId) {
-        mutableIntStateOf(defaultMemberDetailTab(state))
+    // The reader's tab choice, saved so it outlives both a rotation and process
+    // death alongside the scroll offset `rememberLazyListState` already saves —
+    // restoring an offset without the tab it was taken in applies one tab's
+    // position to another tab's rows. Deliberately unkeyed: the member arrives
+    // asynchronously, so a restore keyed on it would consume the saved choice
+    // during the first composition (member still null) and then throw it away
+    // when the key flips to the loaded id. The member the choice was made for is
+    // saved beside it instead, which keeps the reset-on-a-different-member
+    // behaviour without tying the restore to data that has not arrived yet.
+    var chosenTab by rememberSaveable { mutableStateOf<Int?>(null) }
+    var chosenTabMember by rememberSaveable { mutableStateOf<String?>(null) }
+    val bioguideId = state.member?.bioguideId
+    val tab = chosenTab?.takeIf { bioguideId == null || chosenTabMember == bioguideId }
+        ?: defaultMemberDetailTab(state)
+    val selectTab: (Int) -> Unit = { selected ->
+        chosenTab = selected
+        chosenTabMember = bioguideId
     }
     val listState = rememberLazyListState()
     // All three tabs share one list, so a tab switch keeps the scroll offset of
@@ -165,8 +175,9 @@ internal fun MemberDetailContent(
     // but only from past it: a reader still on the profile card keeps the card
     // and the tab's own search field in view. Tracked against the last applied
     // tab rather than keyed bare on `tab`, so opening a profile does not scroll
-    // its card away before it is read.
-    var appliedTab by remember(state.member?.bioguideId) { mutableIntStateOf(tab) }
+    // its card away before it is read. Saved too, so a restore that lands on a
+    // different tab than the offset was taken in still sees the mismatch.
+    var appliedTab by rememberSaveable { mutableIntStateOf(tab) }
     LaunchedEffect(tab) {
         if (appliedTab != tab) {
             appliedTab = tab
@@ -209,17 +220,17 @@ internal fun MemberDetailContent(
                     // (issue #55).
                     Tab(
                         selected = tab == TAB_VOTES,
-                        onClick = { tab = TAB_VOTES },
+                        onClick = { selectTab(TAB_VOTES) },
                         text = { Text("Voting record (${state.recentVotes.size})") },
                     )
                     Tab(
                         selected = tab == TAB_SPONSORED,
-                        onClick = { tab = TAB_SPONSORED },
+                        onClick = { selectTab(TAB_SPONSORED) },
                         text = { Text("Sponsored (${state.filteredSponsored.size})") },
                     )
                     Tab(
                         selected = tab == TAB_COSPONSORED,
-                        onClick = { tab = TAB_COSPONSORED },
+                        onClick = { selectTab(TAB_COSPONSORED) },
                         text = { Text("Cosponsored (${state.filteredCosponsored.size})") },
                     )
                 }

@@ -3,6 +3,9 @@ package com.informedcitizen.ui.reps
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
@@ -122,7 +125,83 @@ class MemberDetailTabSwitchTest {
         composeRule.onNodeWithText(LAST_SPONSORED_TITLE).assertIsDisplayed()
     }
 
+    /**
+     * Process death, unlike a rotation, also takes the ViewModel: the profile is
+     * recomposed once with nothing loaded (`MemberDetailUiState()` defaults —
+     * isLoading, member = null) and the member id only appears when load()
+     * finishes. The saved scroll offset is restored across that whole sequence,
+     * so the saved tab has to survive it too; a restore keyed on the member id
+     * is consumed by the first, member-less composition and gone by the time the
+     * id arrives, leaving the sponsored offset applied to the voting record.
+     */
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land")
+    fun `a process death restore keeps the reader in the tab they scrolled`() {
+        val restorationTester = StateRestorationTester(composeRule)
+        var loaded by mutableStateOf(true)
+        restorationTester.setContent {
+            MaterialTheme {
+                MemberDetailContent(
+                    state = if (loaded) loadedMemberDetailState() else MemberDetailUiState(),
+                    innerPadding = PaddingValues(top = 88.dp, bottom = 80.dp),
+                    onLegislationClick = {},
+                    onCallPhone = {},
+                    onOpenUrl = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText(SPONSORED_TAB, substring = true).performClick()
+        composeRule.onNode(profileList).performScrollToNode(hasText(LAST_SPONSORED_TITLE))
+
+        // The process is killed and the reader returns: saved state comes back
+        // before the recreated ViewModel has loaded the member.
+        loaded = false
+        restorationTester.emulateSavedInstanceStateRestore()
+        composeRule.waitForIdle()
+        loaded = true
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(LAST_SPONSORED_TITLE).assertIsDisplayed()
+    }
+
+    /**
+     * The other half of the restore contract: when the choice does not apply to
+     * the member that eventually loads, the tab falls back to that member's
+     * default — and the restored offset then belongs to a tab the reader is no
+     * longer on, so the corrective scroll has to run rather than be suppressed
+     * by a guard that re-initialised itself to the recomputed tab.
+     */
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land")
+    fun `a restore that loads a different member corrects the foreign offset`() {
+        val restorationTester = StateRestorationTester(composeRule)
+        var state by mutableStateOf(loadedMemberDetailState())
+        restorationTester.setContent {
+            MaterialTheme {
+                MemberDetailContent(
+                    state = state,
+                    innerPadding = PaddingValues(top = 88.dp, bottom = 80.dp),
+                    onLegislationClick = {},
+                    onCallPhone = {},
+                    onOpenUrl = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText(SPONSORED_TAB, substring = true).performClick()
+        composeRule.onNode(profileList).performScrollToNode(hasText(LAST_SPONSORED_TITLE))
+
+        state = MemberDetailUiState()
+        restorationTester.emulateSavedInstanceStateRestore()
+        composeRule.waitForIdle()
+        state = loadedMemberDetailState(bioguideId = OTHER_ID, name = OTHER_NAME)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(FIRST_VOTE_TITLE).assertIsDisplayed()
+    }
+
     private companion object {
+        const val OTHER_ID = "P000145"
+        const val OTHER_NAME = "Patty Murray"
         const val MEMBER_NAME = "Maria Cantwell"
         const val SEARCH_PLACEHOLDER = "Search bills by topic or keyword"
         const val VOTES_TAB = "Voting record ("

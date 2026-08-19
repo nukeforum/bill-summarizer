@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -43,7 +44,13 @@ class BillsPagedListTest {
 
     @Composable
     private fun Subject(data: PagingData<Bill>) {
-        val items = flowOf(data).collectAsLazyPagingItems()
+        // Remembered, not rebuilt per composition: a fresh flow each time would
+        // re-collect the paging stream and leak a collector per recomposition —
+        // which starves the LazyPagingItems of any test that shares the JVM fork
+        // afterwards (see BillsListSearchFocusTest). Keyed on `data`, which this
+        // subject takes as a parameter.
+        val paged = remember(data) { flowOf(data) }
+        val items = paged.collectAsLazyPagingItems()
         MaterialTheme {
             LazyColumn(contentPadding = PaddingValues(0.dp)) {
                 billsPagedItems(
