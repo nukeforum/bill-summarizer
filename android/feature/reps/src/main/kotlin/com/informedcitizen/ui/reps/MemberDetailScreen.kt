@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -123,6 +124,19 @@ fun MemberDetailScreen(
     }
 }
 
+/**
+ * The member profile body.
+ *
+ * The profile card, the search field and the tab bodies all live in one
+ * `LazyColumn`, so the whole profile scrolls as a single surface. They used to
+ * sit in a non-scrolling [Column] — the tallest header in the app (name,
+ * party/state and one row per contact method) plus a search field plus the tab
+ * row — above a `LazyColumn` handed whatever height was left, which in a short
+ * window (landscape phone, split screen, desktop windowing) is nothing: the
+ * voting record collapsed to zero height with no way to scroll it back. The tab
+ * row stays pinned as a sticky header so the user never loses the tab switch
+ * while scrolling a long voting record.
+ */
 @Composable
 internal fun MemberDetailContent(
     state: MemberDetailUiState,
@@ -137,12 +151,14 @@ internal fun MemberDetailContent(
     // (bioguideId changes); keep the user's tab choice within one member.
     var tab by remember(state.member?.bioguideId) { mutableIntStateOf(defaultMemberDetailTab(state)) }
 
-    Column(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
-        when {
-            state.isLoading -> CircularProgressIndicator()
-            state.member != null -> {
+    val member = state.member
+    val containerModifier = Modifier.padding(innerPadding).fillMaxSize()
+    when {
+        state.isLoading -> Column(modifier = containerModifier) { CircularProgressIndicator() }
+        member != null -> LazyColumn(modifier = containerModifier) {
+            item(key = "member-card") {
                 MemberCard(
-                    member = state.member,
+                    member = member,
                     onClick = {},
                     onCallPhone = onCallPhone,
                     onOpenContactForm = onOpenUrl,
@@ -150,15 +166,19 @@ internal fun MemberDetailContent(
                     onOpenSocial = onOpenUrl,
                     upForElection = state.ballotBadge,
                 )
-                // The search field only filters the legislation tabs, so
-                // hide it on the votes tab where it would be a no-op.
-                if (tab != TAB_VOTES) {
+            }
+            // The search field only filters the legislation tabs, so
+            // hide it on the votes tab where it would be a no-op.
+            if (tab != TAB_VOTES) {
+                item(key = "search") {
                     BillSearchField(
                         query = state.searchQuery,
                         onQueryChange = onSearchQueryChange,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                     )
                 }
+            }
+            stickyHeader(key = "tabs") {
                 PrimaryTabRow(selectedTabIndex = tab) {
                     // Voting record leads: a citizen opens a rep's profile to
                     // see how they actually voted, not just what they sponsored
@@ -179,33 +199,66 @@ internal fun MemberDetailContent(
                         text = { Text("Cosponsored (${state.filteredCosponsored.size})") },
                     )
                 }
-                if (tab == TAB_VOTES) {
-                    VotesTab(votes = state.recentVotes, onVoteClick = onVoteClick)
-                } else {
-                    val items = if (tab == TAB_SPONSORED) state.filteredSponsored else state.filteredCosponsored
-                    if (items.isEmpty()) {
-                        val rawItems = if (tab == TAB_SPONSORED) state.sponsored else state.cosponsored
-                        Text(
-                            if (rawItems.isEmpty()) {
-                                "No data yet for this representative."
-                            } else {
-                                "No bills match \"${state.searchQuery.trim()}\""
-                            },
-                            modifier = Modifier.padding(16.dp),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    } else {
-                        LazyColumn {
-                            items(items, key = { it.id }) { item ->
-                                MemberLegislationRow(item = item, onClick = { onLegislationClick(item) })
-                            }
-                        }
-                    }
-                }
             }
-            state.errorMessage != null -> Text("Error: ${state.errorMessage}")
+            memberDetailTabBody(
+                state = state,
+                tab = tab,
+                onVoteClick = onVoteClick,
+                onLegislationClick = onLegislationClick,
+            )
+        }
+        state.errorMessage != null -> Column(modifier = containerModifier) {
+            Text("Error: ${state.errorMessage}")
         }
     }
+}
+
+/** The rows under the tab bar for whichever [tab] is selected. */
+private fun LazyListScope.memberDetailTabBody(
+    state: MemberDetailUiState,
+    tab: Int,
+    onVoteClick: (MemberVoteRow) -> Unit,
+    onLegislationClick: (MemberLegislationItem) -> Unit,
+) {
+    if (tab == TAB_VOTES) {
+        if (state.recentVotes.isEmpty()) {
+            item(key = "tab-empty") {
+                TabPlaceholder("No recorded votes yet for this representative.")
+            }
+            return
+        }
+        items(state.recentVotes, key = { it.voteId }) { row ->
+            VoteHistoryRow(
+                row = row,
+                // Only bill-tied roll calls navigate; nominations and
+                // quorum calls carry no billId and stay inert.
+                onClick = if (row.billId != null) { { onVoteClick(row) } } else null,
+            )
+        }
+        return
+    }
+    val legislation = if (tab == TAB_SPONSORED) state.filteredSponsored else state.filteredCosponsored
+    if (legislation.isEmpty()) {
+        val unfiltered = if (tab == TAB_SPONSORED) state.sponsored else state.cosponsored
+        item(key = "tab-empty") {
+            TabPlaceholder(
+                if (unfiltered.isEmpty()) {
+                    "No data yet for this representative."
+                } else {
+                    "No bills match \"${state.searchQuery.trim()}\""
+                },
+            )
+        }
+        return
+    }
+    items(legislation, key = { it.id }) { item ->
+        MemberLegislationRow(item = item, onClick = { onLegislationClick(item) })
+    }
+}
+
+@Composable
+private fun TabPlaceholder(text: String) {
+    Text(text, modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
 }
 
 internal const val TAB_VOTES = 0
@@ -221,28 +274,6 @@ internal const val TAB_COSPONSORED = 2
  */
 internal fun defaultMemberDetailTab(state: MemberDetailUiState): Int =
     if (state.recentVotes.isNotEmpty()) TAB_VOTES else TAB_SPONSORED
-
-@Composable
-private fun VotesTab(votes: List<MemberVoteRow>, onVoteClick: (MemberVoteRow) -> Unit) {
-    if (votes.isEmpty()) {
-        Text(
-            "No recorded votes yet for this representative.",
-            modifier = Modifier.padding(16.dp),
-            style = MaterialTheme.typography.bodyMedium,
-        )
-    } else {
-        LazyColumn {
-            items(votes, key = { it.voteId }) { row ->
-                VoteHistoryRow(
-                    row = row,
-                    // Only bill-tied roll calls navigate; nominations and
-                    // quorum calls carry no billId and stay inert.
-                    onClick = if (row.billId != null) { { onVoteClick(row) } } else null,
-                )
-            }
-        }
-    }
-}
 
 @Composable
 private fun VoteHistoryRow(

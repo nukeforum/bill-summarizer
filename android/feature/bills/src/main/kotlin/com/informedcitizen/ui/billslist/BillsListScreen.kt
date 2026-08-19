@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -30,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -91,6 +93,19 @@ fun BillsListScreen(
     }
 }
 
+/**
+ * The bills-list body.
+ *
+ * Everything on this screen — the session line, freshness line, search field
+ * and every facet-chip row — is emitted as the *header item* of the list's own
+ * `LazyColumn`, so the whole screen scrolls as one surface. The chrome used to
+ * sit in a non-scrolling [Column] above a `fillMaxSize()` list body, which
+ * starved the list to zero height in a short window (landscape phone, split
+ * screen, desktop windowing): at 891x411 with realistic system-bar insets the
+ * 384 px of chrome consumed the whole window, the list measured 0 px, and the
+ * lifecycle-status row was pushed off-screen with nothing scrollable to bring
+ * either back.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BillsListContent(
@@ -109,134 +124,220 @@ internal fun BillsListContent(
     onStatusSelected: (BillStatusFilter) -> Unit = {},
     searchQuery: String = (state as? BillsListUiState.Success)?.searchQuery.orEmpty(),
 ) {
-    Column(modifier = Modifier.fillMaxSize().padding(top = innerPadding.calculateTopPadding())) {
-        (state as? BillsListUiState.Success)?.sessionStatusLine?.let { line ->
+    val topPadding = innerPadding.calculateTopPadding()
+    when (state) {
+        BillsListUiState.Loading -> PreSuccessBody(topPadding, onFilterChange) {
+            CenteredMessage("Loading bills…", modifier = Modifier.fillMaxSize(), showSpinner = true)
+        }
+        is BillsListUiState.Error -> PreSuccessBody(topPadding, onFilterChange) {
+            CenteredMessage("Couldn't load bills:\n${state.message}", modifier = Modifier.fillMaxSize())
+        }
+        is BillsListUiState.Success -> {
+            // With a free-text query active the result set is small and wants
+            // relevance ordering, so render the in-memory ranked list
+            // (state.bills, sorted by searchRelevance) instead of the
+            // latest-action-date-ordered paged stream, which cannot be
+            // globally reordered across page boundaries.
+            val ranked = state.searchQuery.isNotBlank()
+            val header: LazyListScope.() -> Unit = {
+                billsListChrome(
+                    state = state,
+                    searchQuery = searchQuery,
+                    onFilterChange = onFilterChange,
+                    onCalendarClick = onCalendarClick,
+                    onSearchQueryChange = onSearchQueryChange,
+                    onPolicyAreaSelected = onPolicyAreaSelected,
+                    onSubjectSelected = onSubjectSelected,
+                    onStatusSelected = onStatusSelected,
+                    onTopicSelected = onTopicSelected,
+                )
+                emptyBodyMessage(state, bills, ranked)?.let { message ->
+                    item(key = "body-message") {
+                        CenteredMessage(
+                            text = message.text,
+                            modifier = Modifier.fillMaxWidth(),
+                            showSpinner = message.showSpinner,
+                        )
+                    }
+                }
+            }
+            PullToRefreshBox(
+                isRefreshing = state.isRefreshing,
+                // Refresh both channels: the paged stream repopulates the list
+                // body while viewModel.refresh() re-pulls the session line and
+                // the in-memory chrome path (policy areas, freshness).
+                onRefresh = {
+                    bills.refresh()
+                    onRefresh()
+                },
+                modifier = Modifier.fillMaxSize().padding(top = topPadding),
+            ) {
+                // Vertical only: the per-row horizontal inset lives on the bill
+                // cards so the header chrome stays full-bleed (see
+                // BILL_ROW_PADDING).
+                val listPadding = PaddingValues(
+                    top = 8.dp,
+                    bottom = 8.dp + innerPadding.calculateBottomPadding(),
+                )
+                if (ranked) {
+                    BillsRankedList(
+                        bills = state.bills,
+                        summaries = state.summaries,
+                        aiTitlesEnabled = state.aiTitlesEnabled,
+                        deviceCapable = state.deviceCapable,
+                        onBillClick = onBillClick,
+                        onResummarize = onResummarize,
+                        contentPadding = listPadding,
+                        modifier = Modifier.fillMaxSize(),
+                        header = header,
+                    )
+                } else {
+                    BillsPagedList(
+                        bills = bills,
+                        summaries = state.summaries,
+                        aiTitlesEnabled = state.aiTitlesEnabled,
+                        deviceCapable = state.deviceCapable,
+                        onBillClick = onBillClick,
+                        onResummarize = onResummarize,
+                        contentPadding = listPadding,
+                        modifier = Modifier.fillMaxSize(),
+                        header = header,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** A placeholder rendered in place of bill rows, below the chrome. */
+private data class BodyMessage(val text: String, val showSpinner: Boolean = false)
+
+/**
+ * The message that replaces the bill rows when there are none — the paging
+ * refresh load state drives it on the paged path, the in-memory result set on
+ * the ranked (search) path. Null once there is at least one row to show.
+ */
+private fun emptyBodyMessage(
+    state: BillsListUiState.Success,
+    bills: LazyPagingItems<Bill>,
+    ranked: Boolean,
+): BodyMessage? {
+    val emptyMessage = when {
+        state.searchQuery.isNotBlank() -> "No bills match \"${state.searchQuery.trim()}\""
+        state.selectedPolicyArea != null ->
+            "No bills with subject \"${state.selectedPolicyArea}\" match this filter"
+        state.selectedSubject != null ->
+            "No bills about \"${state.selectedSubject}\" match this filter"
+        else -> "No bills match this filter"
+    }
+    if (ranked) return if (state.bills.isEmpty()) BodyMessage(emptyMessage) else null
+    if (bills.itemCount > 0) return null
+    return when (val refresh = bills.loadState.refresh) {
+        is LoadState.Loading -> BodyMessage("Loading bills…", showSpinner = true)
+        is LoadState.Error ->
+            BodyMessage("Couldn't load bills:\n${refresh.error.localizedMessage.orEmpty()}")
+        else -> BodyMessage(emptyMessage)
+    }
+}
+
+/**
+ * The loading and error states carry no facet chrome, so they cannot overflow a
+ * short window; they keep the centred-in-the-remaining-space presentation.
+ */
+@Composable
+private fun PreSuccessBody(
+    topPadding: Dp,
+    onFilterChange: (BillsListFilter) -> Unit,
+    message: @Composable () -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxSize().padding(top = topPadding)) {
+        FilterChipsRow(selected = BillsListFilter.ALL, onFilterChange = onFilterChange)
+        message()
+    }
+}
+
+/**
+ * Every piece of above-the-list chrome, emitted as the leading items of the
+ * list itself so it scrolls with the bill rows instead of competing with them
+ * for height. One item per row rather than one item for the block: in a short
+ * window the chrome is taller than the viewport, and per-row items keep each
+ * row independently measurable, recyclable and scrollable-to.
+ *
+ * Rows are full-bleed — each carries its own horizontal inset, and the chip
+ * rows deliberately scroll to the window edge.
+ */
+private fun LazyListScope.billsListChrome(
+    state: BillsListUiState.Success,
+    searchQuery: String,
+    onFilterChange: (BillsListFilter) -> Unit,
+    onCalendarClick: () -> Unit,
+    onSearchQueryChange: (String) -> Unit,
+    onPolicyAreaSelected: (String?) -> Unit,
+    onSubjectSelected: (String?) -> Unit,
+    onStatusSelected: (BillStatusFilter) -> Unit,
+    onTopicSelected: (BillTopic?) -> Unit,
+) {
+    state.sessionStatusLine?.let { line ->
+        item(key = "chrome-session") {
             SessionStatusLine(text = line, onClick = onCalendarClick)
         }
-        (state as? BillsListUiState.Success)?.dataGeneratedAt?.let { generatedAt ->
+    }
+    state.dataGeneratedAt?.let { generatedAt ->
+        item(key = "chrome-freshness") {
             DataFreshnessLine(generatedAt = generatedAt, now = Instant.now())
         }
-        if (state is BillsListUiState.Success) {
-            BillSearchField(
-                query = searchQuery,
-                onQueryChange = onSearchQueryChange,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            )
-        }
-        FilterChipsRow(
-            selected = (state as? BillsListUiState.Success)?.filter ?: BillsListFilter.ALL,
-            onFilterChange = onFilterChange,
+    }
+    item(key = "chrome-search") {
+        BillSearchField(
+            query = searchQuery,
+            onQueryChange = onSearchQueryChange,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
         )
-
-        val success = state as? BillsListUiState.Success
-        if (success != null && success.availablePolicyAreas.isNotEmpty()) {
+    }
+    item(key = "chrome-outcome-filters") {
+        FilterChipsRow(selected = state.filter, onFilterChange = onFilterChange)
+    }
+    if (state.availablePolicyAreas.isNotEmpty()) {
+        item(key = "chrome-policy-areas") {
             PolicyAreaFilterRow(
-                policyAreas = success.availablePolicyAreas,
-                selected = success.selectedPolicyArea,
+                policyAreas = state.availablePolicyAreas,
+                selected = state.selectedPolicyArea,
                 onPolicyAreaSelected = onPolicyAreaSelected,
             )
         }
-        if (success != null && success.availableSubjects.isNotEmpty()) {
+    }
+    if (state.availableSubjects.isNotEmpty()) {
+        item(key = "chrome-subjects") {
             SubjectFilterRow(
-                subjects = success.availableSubjects,
-                selected = success.selectedSubject,
+                subjects = state.availableSubjects,
+                selected = state.selectedSubject,
                 onSubjectSelected = onSubjectSelected,
             )
         }
-        if (success != null && success.statusFilterAvailable) {
+    }
+    if (state.statusFilterAvailable) {
+        item(key = "chrome-statuses") {
             StatusFilterRow(
-                selected = success.selectedStatus,
+                selected = state.selectedStatus,
                 onStatusSelected = onStatusSelected,
             )
         }
-        if (success != null && success.aiTitlesEnabled) {
+    }
+    if (state.aiTitlesEnabled) {
+        item(key = "chrome-topics") {
             TopicFilterRow(
-                selected = success.selectedTopic,
+                selected = state.selectedTopic,
                 onTopicSelected = onTopicSelected,
             )
-            if (success.selectedTopic != null && success.hiddenByTopicCount > 0) {
+        }
+        if (state.selectedTopic != null && state.hiddenByTopicCount > 0) {
+            item(key = "chrome-topic-hidden") {
                 Text(
-                    text = "${success.hiddenByTopicCount} bills hidden — not yet summarized",
+                    text = "${state.hiddenByTopicCount} bills hidden — not yet summarized",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 )
-            }
-        }
-
-        when (state) {
-            BillsListUiState.Loading -> CenteredMessage("Loading bills…", showSpinner = true)
-            is BillsListUiState.Error -> CenteredMessage("Couldn't load bills:\n${state.message}")
-            is BillsListUiState.Success -> {
-                PullToRefreshBox(
-                    isRefreshing = state.isRefreshing,
-                    // Refresh both channels: the paged stream repopulates the list
-                    // body while viewModel.refresh() re-pulls the session line and
-                    // the in-memory chrome path (policy areas, freshness).
-                    onRefresh = {
-                        bills.refresh()
-                        onRefresh()
-                    },
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    val listPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
-                        top = 8.dp,
-                        bottom = 8.dp + innerPadding.calculateBottomPadding(),
-                    )
-                    val emptyMessage = when {
-                        state.searchQuery.isNotBlank() ->
-                            "No bills match \"${state.searchQuery.trim()}\""
-                        state.selectedPolicyArea != null ->
-                            "No bills with subject \"${state.selectedPolicyArea}\" match this filter"
-                        state.selectedSubject != null ->
-                            "No bills about \"${state.selectedSubject}\" match this filter"
-                        else -> "No bills match this filter"
-                    }
-                    // With a free-text query active the result set is small and
-                    // wants relevance ordering, so render the in-memory ranked
-                    // list (state.bills, sorted by searchRelevance) instead of the
-                    // latest-action-date-ordered paged stream, which cannot be
-                    // globally reordered across page boundaries.
-                    if (state.searchQuery.isNotBlank()) {
-                        if (state.bills.isEmpty()) {
-                            CenteredMessage(emptyMessage)
-                        } else {
-                            BillsRankedList(
-                                bills = state.bills,
-                                summaries = state.summaries,
-                                aiTitlesEnabled = state.aiTitlesEnabled,
-                                deviceCapable = state.deviceCapable,
-                                onBillClick = onBillClick,
-                                onResummarize = onResummarize,
-                                contentPadding = listPadding,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        }
-                    } else {
-                        val refresh = bills.loadState.refresh
-                        when {
-                            bills.itemCount == 0 && refresh is LoadState.Loading ->
-                                CenteredMessage("Loading bills…", showSpinner = true)
-                            bills.itemCount == 0 && refresh is LoadState.Error ->
-                                CenteredMessage(
-                                    "Couldn't load bills:\n${refresh.error.localizedMessage.orEmpty()}",
-                                )
-                            bills.itemCount == 0 -> CenteredMessage(emptyMessage)
-                            else -> BillsPagedList(
-                                bills = bills,
-                                summaries = state.summaries,
-                                aiTitlesEnabled = state.aiTitlesEnabled,
-                                deviceCapable = state.deviceCapable,
-                                onBillClick = onBillClick,
-                                onResummarize = onResummarize,
-                                contentPadding = listPadding,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        }
-                    }
-                }
             }
         }
     }
@@ -384,8 +485,12 @@ private fun TopicFilterRow(
 }
 
 @Composable
-private fun CenteredMessage(text: String, showSpinner: Boolean = false) {
-    Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+private fun CenteredMessage(
+    text: String,
+    modifier: Modifier = Modifier,
+    showSpinner: Boolean = false,
+) {
+    Box(modifier = modifier.padding(24.dp), contentAlignment = Alignment.Center) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp),

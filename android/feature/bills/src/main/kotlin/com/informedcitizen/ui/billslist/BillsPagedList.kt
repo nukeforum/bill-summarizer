@@ -1,11 +1,11 @@
 package com.informedcitizen.ui.billslist
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -34,8 +34,12 @@ import com.informedcitizen.ui.components.BillCardSummary
  * and a "Couldn't load more · Retry" affordance when a shard fetch fails (the
  * mediator returns [androidx.paging.RemoteMediator.MediatorResult.Error]). This
  * is the UI counterpart to [BillsListViewModel.pagedBills]; the surrounding
- * chrome (session line, freshness, filter chips) stays on the non-paged
- * `uiState` path.
+ * chrome (session line, freshness, filter chips) still comes off the non-paged
+ * `uiState` path, but is emitted through [header] so it scrolls *with* the
+ * list rather than competing with it for height — see [BillsListContent].
+ *
+ * [contentPadding] is the vertical padding only; the per-row inset lives on the
+ * bill cards themselves (see `BILL_ROW_PADDING`).
  */
 @Composable
 internal fun BillsPagedList(
@@ -47,18 +51,17 @@ internal fun BillsPagedList(
     onResummarize: (String) -> Unit,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
+    header: LazyListScope.() -> Unit = {},
 ) {
-    LazyColumn(
-        modifier = modifier,
-        contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    LazyColumn(modifier = modifier, contentPadding = contentPadding) {
+        header()
         items(count = bills.itemCount, key = bills.itemKey { it.id }) { index ->
             // A placeholder slot is null; this list disables placeholders, so a
             // null only occurs transiently between an invalidation and reload.
             val bill = bills[index] ?: return@items
             BillCard(
                 bill = bill,
+                modifier = Modifier.padding(BILL_ROW_PADDING),
                 summary = summaries[bill.id],
                 onClick = { onBillClick(bill) },
                 onResummarize = if (aiTitlesEnabled && deviceCapable) {
@@ -86,6 +89,8 @@ internal fun BillsPagedList(
  * a free-text query is active, where the result set is small and wants
  * relevance ordering rather than the [BillsPagedList] latest-action-date order —
  * a paged stream cannot be reordered globally across page boundaries.
+ *
+ * [header] and [contentPadding] carry the same contract as [BillsPagedList].
  */
 @Composable
 internal fun BillsRankedList(
@@ -97,15 +102,14 @@ internal fun BillsRankedList(
     onResummarize: (String) -> Unit,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
+    header: LazyListScope.() -> Unit = {},
 ) {
-    LazyColumn(
-        modifier = modifier,
-        contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    LazyColumn(modifier = modifier, contentPadding = contentPadding) {
+        header()
         items(items = bills, key = { it.id }) { bill ->
             BillCard(
                 bill = bill,
+                modifier = Modifier.padding(BILL_ROW_PADDING),
                 summary = summaries[bill.id],
                 onClick = { onBillClick(bill) },
                 onResummarize = if (aiTitlesEnabled && deviceCapable) {
@@ -119,6 +123,16 @@ internal fun BillsRankedList(
         }
     }
 }
+
+/**
+ * The inset around each bill row. The horizontal component belongs to the row
+ * rather than to the list's `contentPadding` so that full-bleed [header] chrome
+ * (the tonal session line, the edge-to-edge chip rows) is not inset with it;
+ * the vertical component is half the inter-row gap, replacing the
+ * `verticalArrangement` spacing that would otherwise also push the chrome rows
+ * apart.
+ */
+private val BILL_ROW_PADDING = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
 
 @Composable
 private fun AppendLoadingFooter() {
