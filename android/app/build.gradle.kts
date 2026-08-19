@@ -183,4 +183,8 @@ dependencies {
   testImplementation(libs.robolectric)
   testImplementation(libs.androidx.test.core)
   testImplementation(libs.androidx.test.ext.junit)
+  // Compose UI tests run on the JVM via Robolectric (versions from the
+  // compose BOM this module already applies).
+  testImplementation(libs.androidx.compose.ui.test.junit4)
+  testImplementation(libs.androidx.compose.ui.test.manifest)
 }
