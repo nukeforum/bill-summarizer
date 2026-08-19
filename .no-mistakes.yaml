@@ -2,13 +2,17 @@
 # The Gradle build lives under android/, and no-mistakes has no cwd option,
 # so each command cd's into it. Task names verified via `./gradlew tasks`.
 #
-# ANDROID_HOME is set inline on every Gradle command: this project
+# Every Gradle command resolves ANDROID_HOME itself: this project
 # intentionally ships no android/local.properties (it is gitignored), so
-# Gradle can only find the SDK via the environment — and the gate commands
-# cannot assume the daemon's environment carries ANDROID_HOME. An existing
-# value wins; the conventional install path is only the fallback.
+# Gradle can only find the SDK via the environment — and the gate executor's
+# environment cannot be assumed to carry ANDROID_HOME, ANDROID_SDK_ROOT or
+# even HOME. So the fallback probes a list of candidates and picks the first
+# one that is an existing directory, rather than composing a path from a
+# variable that may be unset (an unset HOME silently yielded "/Android/Sdk").
+# An existing ANDROID_HOME, then ANDROID_SDK_ROOT, always wins. The resolved
+# value is echoed so the step log records which SDK was used.
 commands:
-  test: 'cd android && ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}" ./gradlew testDebugUnitTest'
-  lint: 'cd android && ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}" ./gradlew lintDebug'
+  test: 'cd android && for d in "${ANDROID_HOME:-}" "${ANDROID_SDK_ROOT:-}" "${HOME:-}/Android/Sdk" /home/rook/Android/Sdk /var/home/rook/Android/Sdk /opt/android-sdk /usr/lib/android-sdk; do if [ -d "$d" ]; then export ANDROID_HOME="$d"; break; fi; done; echo "gate: ANDROID_HOME=${ANDROID_HOME:-(unresolved)}"; ./gradlew testDebugUnitTest'
+  lint: 'cd android && for d in "${ANDROID_HOME:-}" "${ANDROID_SDK_ROOT:-}" "${HOME:-}/Android/Sdk" /home/rook/Android/Sdk /var/home/rook/Android/Sdk /opt/android-sdk /usr/lib/android-sdk; do if [ -d "$d" ]; then export ANDROID_HOME="$d"; break; fi; done; echo "gate: ANDROID_HOME=${ANDROID_HOME:-(unresolved)}"; ./gradlew lintDebug'
   # no spotless/ktlint/detekt in this project — leave format unset so the
   # gate's lint step owns formatting checks.
