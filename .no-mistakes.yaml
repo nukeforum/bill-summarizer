@@ -1,8 +1,14 @@
 # no-mistakes repo config — travels with the codebase.
 # The Gradle build lives under android/, and no-mistakes has no cwd option,
 # so each command cd's into it. Task names verified via `./gradlew tasks`.
+#
+# ANDROID_HOME is set inline on every Gradle command: this project
+# intentionally ships no android/local.properties (it is gitignored), so
+# Gradle can only find the SDK via the environment — and the gate commands
+# cannot assume the daemon's environment carries ANDROID_HOME. An existing
+# value wins; the conventional install path is only the fallback.
 commands:
-  test: "cd android && ./gradlew testDebugUnitTest"
-  lint: "cd android && ./gradlew lintDebug"
+  test: 'cd android && ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}" ./gradlew testDebugUnitTest'
+  lint: 'cd android && ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}" ./gradlew lintDebug'
   # no spotless/ktlint/detekt in this project — leave format unset so the
   # gate's lint step owns formatting checks.
