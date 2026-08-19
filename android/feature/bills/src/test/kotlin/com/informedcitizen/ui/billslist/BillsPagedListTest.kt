@@ -1,6 +1,7 @@
 package com.informedcitizen.ui.billslist
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
@@ -44,15 +45,16 @@ class BillsPagedListTest {
     private fun Subject(data: PagingData<Bill>) {
         val items = flowOf(data).collectAsLazyPagingItems()
         MaterialTheme {
-            BillsPagedList(
-                bills = items,
-                summaries = emptyMap(),
-                aiTitlesEnabled = false,
-                deviceCapable = false,
-                onBillClick = {},
-                onResummarize = {},
-                contentPadding = PaddingValues(0.dp),
-            )
+            LazyColumn(contentPadding = PaddingValues(0.dp)) {
+                billsPagedItems(
+                    bills = items,
+                    summaries = emptyMap(),
+                    aiTitlesEnabled = false,
+                    deviceCapable = false,
+                    onBillClick = {},
+                    onResummarize = {},
+                )
+            }
         }
     }
 

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -139,28 +140,6 @@ internal fun BillsListContent(
             // latest-action-date-ordered paged stream, which cannot be
             // globally reordered across page boundaries.
             val ranked = state.searchQuery.isNotBlank()
-            val header: LazyListScope.() -> Unit = {
-                billsListChrome(
-                    state = state,
-                    searchQuery = searchQuery,
-                    onFilterChange = onFilterChange,
-                    onCalendarClick = onCalendarClick,
-                    onSearchQueryChange = onSearchQueryChange,
-                    onPolicyAreaSelected = onPolicyAreaSelected,
-                    onSubjectSelected = onSubjectSelected,
-                    onStatusSelected = onStatusSelected,
-                    onTopicSelected = onTopicSelected,
-                )
-                emptyBodyMessage(state, bills, ranked)?.let { message ->
-                    item(key = "body-message") {
-                        CenteredMessage(
-                            text = message.text,
-                            modifier = Modifier.fillMaxWidth(),
-                            showSpinner = message.showSpinner,
-                        )
-                    }
-                }
-            }
             PullToRefreshBox(
                 isRefreshing = state.isRefreshing,
                 // Refresh both channels: the paged stream repopulates the list
@@ -172,37 +151,61 @@ internal fun BillsListContent(
                 },
                 modifier = Modifier.fillMaxSize().padding(top = topPadding),
             ) {
-                // Vertical only: the per-row horizontal inset lives on the bill
-                // cards so the header chrome stays full-bleed (see
-                // BILL_ROW_PADDING).
-                val listPadding = PaddingValues(
-                    top = 8.dp,
-                    bottom = 8.dp + innerPadding.calculateBottomPadding(),
-                )
-                if (ranked) {
-                    BillsRankedList(
-                        bills = state.bills,
-                        summaries = state.summaries,
-                        aiTitlesEnabled = state.aiTitlesEnabled,
-                        deviceCapable = state.deviceCapable,
-                        onBillClick = onBillClick,
-                        onResummarize = onResummarize,
-                        contentPadding = listPadding,
-                        modifier = Modifier.fillMaxSize(),
-                        header = header,
+                // One list for the whole screen — chrome and bill rows alike.
+                // A single `LazyColumn` call site rather than one per body is
+                // load-bearing: `ranked` flips on the first keystroke in the
+                // search field, and two call sites would make that a swap
+                // between two different lists, tearing down the chrome — and
+                // the focused search field with it — mid-word.
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    // Vertical only: the per-row horizontal inset lives on the
+                    // bill cards so the chrome stays full-bleed (see
+                    // BILL_ROW_PADDING).
+                    contentPadding = PaddingValues(
+                        top = 8.dp,
+                        bottom = 8.dp + innerPadding.calculateBottomPadding(),
+                    ),
+                ) {
+                    billsListChrome(
+                        state = state,
+                        searchQuery = searchQuery,
+                        onFilterChange = onFilterChange,
+                        onCalendarClick = onCalendarClick,
+                        onSearchQueryChange = onSearchQueryChange,
+                        onPolicyAreaSelected = onPolicyAreaSelected,
+                        onSubjectSelected = onSubjectSelected,
+                        onStatusSelected = onStatusSelected,
+                        onTopicSelected = onTopicSelected,
                     )
-                } else {
-                    BillsPagedList(
-                        bills = bills,
-                        summaries = state.summaries,
-                        aiTitlesEnabled = state.aiTitlesEnabled,
-                        deviceCapable = state.deviceCapable,
-                        onBillClick = onBillClick,
-                        onResummarize = onResummarize,
-                        contentPadding = listPadding,
-                        modifier = Modifier.fillMaxSize(),
-                        header = header,
-                    )
+                    val message = emptyBodyMessage(state, bills, ranked)
+                    if (message != null) {
+                        item(key = "body-message") {
+                            CenteredMessage(
+                                text = message.text,
+                                modifier = Modifier.fillMaxWidth(),
+                                showSpinner = message.showSpinner,
+                            )
+                        }
+                    } else if (ranked) {
+                        billsRankedItems(
+                            bills = state.bills,
+                            summaries = state.summaries,
+                            aiTitlesEnabled = state.aiTitlesEnabled,
+                            deviceCapable = state.deviceCapable,
+                            onBillClick = onBillClick,
+                            onResummarize = onResummarize,
+                        )
+                    } else {
+                        billsPagedItems(
+                            bills = bills,
+                            summaries = state.summaries,
+                            aiTitlesEnabled = state.aiTitlesEnabled,
+                            deviceCapable = state.deviceCapable,
+                            onBillClick = onBillClick,
+                            onResummarize = onResummarize,
+                        )
+                    }
                 }
             }
         }
