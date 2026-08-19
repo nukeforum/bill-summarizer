@@ -1,8 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <!-- Post-splash app theme. Compose owns the rest of the styling. -->
-    <style name="Theme.InformedCitizen" parent="android:Theme.Material.Light.NoActionBar" />
+    <!--
+      Post-splash app theme. Compose owns the rest of the styling.
+
+      The parent stays a platform theme (no AppCompat/Material-Components
+      dependency in this app), so it cannot itself be DayNight. What matters is
+      the one attribute that is visible before and around Compose: the window
+      background, which resolves through values-night. Note this tracks the
+      *system* dark mode, not the in-app theme override in ThemePreference —
+      a user who forces dark while the OS is light still gets a light window
+      behind Compose for those few frames.
+    -->
+    <style name="Theme.InformedCitizen" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+    </style>
 
     <!--
       Launch theme. SplashScreen API (back-compat via androidx.core:core-splashscreen)

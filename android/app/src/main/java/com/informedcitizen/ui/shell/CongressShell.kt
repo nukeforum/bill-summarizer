@@ -1,6 +1,11 @@
 package com.informedcitizen.ui.shell
 
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Description
@@ -20,13 +25,31 @@ enum class ShellTab { Bills, Reps }
 
 @Composable
 fun CongressShell(
-    billsContent: @Composable (Modifier) -> Unit,
-    repsContent: @Composable (Modifier) -> Unit,
+    billsContent: @Composable (PaddingValues) -> Unit,
+    repsContent: @Composable (PaddingValues) -> Unit,
 ) {
     var selected by rememberSaveable { mutableStateOf(ShellTab.Bills) }
     Scaffold(
+        // `enableEdgeToEdge()` sets decorFitsSystemWindows = false, so the
+        // manifest's windowSoftInputMode="adjustResize" is inert and the window
+        // no longer shrinks for the keyboard. A Scaffold that has a bottomBar
+        // derives its content bottom padding from that bar's height and ignores
+        // contentWindowInsets' bottom edge entirely, so safeDrawing alone would
+        // never surface the IME inset here. Padding the whole shell reproduces
+        // adjustResize: bar and content both come to rest above the keyboard.
+        modifier = Modifier.imePadding(),
+        // The default (systemBars) excludes displayCutout, which in landscape
+        // sits on the long edge outside the system bars -- content laid out
+        // edge-to-edge then renders under the camera.
+        contentWindowInsets = WindowInsets.safeDrawing,
         bottomBar = {
-            NavigationBar {
+            NavigationBar(
+                // NavigationBarDefaults.windowInsets is systemBars-only for the
+                // same reason as above; in landscape the cutout can overlap the
+                // leading tab.
+                windowInsets = WindowInsets.safeDrawing
+                    .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
+            ) {
                 NavigationBarItem(
                     selected = selected == ShellTab.Bills,
                     onClick = { selected = ShellTab.Bills },
@@ -43,8 +66,12 @@ fun CongressShell(
         },
     ) { padding ->
         when (selected) {
-            ShellTab.Bills -> billsContent(Modifier.padding(padding))
-            ShellTab.Reps -> repsContent(Modifier.padding(padding))
+            // The insets reach the tabs as PaddingValues rather than a
+            // pre-padded Modifier so a tab can fold the bottom edge into its
+            // scroll container's inner padding and let content scroll under the
+            // gesture bar instead of being letterboxed by it.
+            ShellTab.Bills -> billsContent(padding)
+            ShellTab.Reps -> repsContent(padding)
         }
     }
 }

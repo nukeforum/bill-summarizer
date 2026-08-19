@@ -1,5 +1,6 @@
 package com.informedcitizen
 
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
@@ -37,19 +38,19 @@ fun MainNavigation(
         entryProvider = entryProvider {
             entry<Root> {
                 CongressShell(
-                    billsContent = { mod ->
+                    billsContent = { padding ->
                         BillsListScreen(
                             onBillClick = { bill -> backStack.add(BillDetail(bill.id)) },
                             onSettingsClick = { backStack.add(Settings) },
-                            modifier = mod,
+                            modifier = Modifier.padding(padding),
                             onCalendarClick = { backStack.add(CongressCalendar) },
                         )
                     },
-                    repsContent = { mod ->
+                    repsContent = { padding ->
                         RepsTab(
                             onMemberClick = { backStack.add(MemberDetail(it)) },
                             onSettingsClick = { backStack.add(Settings) },
-                            modifier = mod,
+                            contentPadding = padding,
                         )
                     },
                 )

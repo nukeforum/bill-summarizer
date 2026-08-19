@@ -6,9 +6,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -41,6 +45,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.fromHtml
 import androidx.compose.ui.text.style.TextAlign
@@ -158,6 +163,10 @@ internal fun BillDetailScaffold(
 
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        // The Scaffold default is systemBars, which excludes the display
+        // cutout; in landscape the cutout sits on the long edge, outside the
+        // system bars, where this edge-to-edge content would lay out under it.
+        contentWindowInsets = WindowInsets.safeDrawing,
         topBar = { DetailTopBar(state = uiState, onBack = onBack, scrollBehavior = scrollBehavior) },
         floatingActionButton = {
             if (hasShareableBody) {
@@ -274,15 +283,19 @@ private fun BillDetailSuccessBody(
     // gesture-pill area from Scaffold, plus [extraBottomPadding] reserved by
     // the caller for the floating "Summarize with AI" button (issue #85) —
     // is rolled into the inner padding so scrolling to the end leaves space
-    // above the FAB instead of the FAB covering the last paragraph.
+    // above the FAB instead of the FAB covering the last paragraph. The
+    // horizontal insets ride along with it: in landscape they carry the
+    // display cutout, and a fixed 16.dp gutter alone would let the camera
+    // clip the leading edge of every line.
+    val layoutDirection = LocalLayoutDirection.current
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(top = innerPadding.calculateTopPadding())
             .verticalScroll(rememberScrollState())
             .padding(
-                start = 16.dp,
-                end = 16.dp,
+                start = 16.dp + innerPadding.calculateStartPadding(layoutDirection),
+                end = 16.dp + innerPadding.calculateEndPadding(layoutDirection),
                 top = 8.dp,
                 bottom = 8.dp + innerPadding.calculateBottomPadding() + extraBottomPadding,
             ),

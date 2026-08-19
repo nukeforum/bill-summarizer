@@ -1,4 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="brand_primary">#FF1F5FBF</color>
+
+    <!--
+      Platform window background, behind Compose. Overridden in values-night so
+      the frames where the platform window shows through — configuration
+      change, activity recreate, the window-reveal frames of a predictive-back
+      gesture — don't flash light on a dark device. Kept close to the Material
+      light/dark surface colours the Compose theme resolves to.
+    -->
+    <color name="window_background">#FFFEF7FF</color>
 </resources>

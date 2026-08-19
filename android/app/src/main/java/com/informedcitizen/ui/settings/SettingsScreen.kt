@@ -1,5 +1,7 @@
 package com.informedcitizen.ui.settings
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -31,6 +33,9 @@ fun SettingsScreen(
     }
     Scaffold(
         modifier = modifier,
+        // The Scaffold default is systemBars, which excludes the display cutout
+        // and the IME; in an edge-to-edge window both have to be accounted for.
+        contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             TopAppBar(
                 title = { Text("Settings") },

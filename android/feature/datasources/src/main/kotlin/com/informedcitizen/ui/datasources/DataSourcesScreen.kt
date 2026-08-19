@@ -5,9 +5,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -33,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -59,8 +64,43 @@ fun DataSourcesScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
+    DataSourcesScaffold(
+        state = state,
+        onBack = onBack,
+        modifier = modifier,
+        onKeyInputChange = viewModel::onKeyInputChange,
+        onSaveKey = viewModel::onSaveKey,
+        onClearKey = viewModel::onClearKey,
+        onFetchNow = viewModel::onFetchNow,
+        onOpenGuide = { openInCustomTab(context, API_KEY_GUIDE_URL) },
+    )
+}
+
+/**
+ * Hosts the [Scaffold] and the scrollable key-entry form. Split out from
+ * [DataSourcesScreen] so the window-inset behaviour is renderable — and
+ * testable — without a Hilt [DataSourcesViewModel].
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun DataSourcesScaffold(
+    state: DataSourcesUiState,
+    onBack: () -> Unit,
+    onKeyInputChange: (String) -> Unit,
+    onSaveKey: () -> Unit,
+    onClearKey: () -> Unit,
+    onFetchNow: () -> Unit,
+    onOpenGuide: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Scaffold(
         modifier = modifier,
+        // The Scaffold default is systemBars, which excludes both the display
+        // cutout and the IME. The IME matters most here: enableEdgeToEdge()
+        // clears decorFitsSystemWindows, so the manifest's adjustResize is
+        // inert and nothing else would lift the "Verify and save" button --
+        // which sits *below* the API-key field -- clear of the keyboard.
+        contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             TopAppBar(
                 title = { Text("Data sources") },
@@ -75,11 +115,11 @@ fun DataSourcesScreen(
         DataSourcesContent(
             state = state,
             innerPadding = innerPadding,
-            onKeyInputChange = viewModel::onKeyInputChange,
-            onSaveKey = viewModel::onSaveKey,
-            onClearKey = viewModel::onClearKey,
-            onFetchNow = viewModel::onFetchNow,
-            onOpenGuide = { openInCustomTab(context, API_KEY_GUIDE_URL) },
+            onKeyInputChange = onKeyInputChange,
+            onSaveKey = onSaveKey,
+            onClearKey = onClearKey,
+            onFetchNow = onFetchNow,
+            onOpenGuide = onOpenGuide,
         )
     }
 }
@@ -94,12 +134,22 @@ private fun DataSourcesContent(
     onFetchNow: () -> Unit,
     onOpenGuide: () -> Unit,
 ) {
+    val layoutDirection = LocalLayoutDirection.current
+    // Top inset as layout padding (the scroll gesture region starts below the
+    // app bar); bottom and horizontal insets as the scroll container's inner
+    // padding, so the form bleeds under the gesture bar while scrolling and the
+    // keyboard inset becomes scrollable headroom rather than a dead band.
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(innerPadding)
+            .padding(top = innerPadding.calculateTopPadding())
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(
+                start = 16.dp + innerPadding.calculateStartPadding(layoutDirection),
+                end = 16.dp + innerPadding.calculateEndPadding(layoutDirection),
+                top = 8.dp,
+                bottom = 8.dp + innerPadding.calculateBottomPadding(),
+            ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(

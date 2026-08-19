@@ -2,7 +2,10 @@ package com.informedcitizen.ui.reps
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -27,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -40,6 +44,7 @@ fun RepsListScreen(
     onMemberClick: (String) -> Unit,
     onChangeLocation: () -> Unit,
     modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(),
     viewModel: RepsListViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -47,6 +52,7 @@ fun RepsListScreen(
     RepsListContent(
         state = state,
         modifier = modifier,
+        contentPadding = contentPadding,
         onMemberClick = onMemberClick,
         onChangeLocation = onChangeLocation,
         onDeleteSavedReps = viewModel::deleteSavedReps,
@@ -64,16 +70,27 @@ internal fun RepsListContent(
     onCallPhone: (String) -> Unit,
     onOpenUrl: (String) -> Unit,
     modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(),
 ) {
     val scroll = rememberScrollState()
     var showHelp by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    val layoutDirection = LocalLayoutDirection.current
 
+    // Only the top inset is layout padding; the bottom one is folded into the
+    // scroll container's inner padding so the list bleeds under the navigation
+    // bar while scrolling and still comes to rest clear of it.
     Column(
         modifier = modifier
             .fillMaxSize()
+            .padding(top = contentPadding.calculateTopPadding())
             .verticalScroll(scroll)
-            .padding(16.dp),
+            .padding(
+                start = 16.dp + contentPadding.calculateStartPadding(layoutDirection),
+                end = 16.dp + contentPadding.calculateEndPadding(layoutDirection),
+                top = 16.dp,
+                bottom = 16.dp + contentPadding.calculateBottomPadding(),
+            ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(
