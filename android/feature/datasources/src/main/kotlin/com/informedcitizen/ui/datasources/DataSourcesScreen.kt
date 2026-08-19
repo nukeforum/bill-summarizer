@@ -95,8 +95,8 @@ internal fun DataSourcesScaffold(
 ) {
     Scaffold(
         modifier = modifier,
-        // The Scaffold default is systemBars, which excludes both the display
-        // cutout and the IME. The IME matters most here: enableEdgeToEdge()
+        // The Scaffold default covers the system bars and the display cutout
+        // but not the IME, and the IME is what matters here: enableEdgeToEdge()
         // clears decorFitsSystemWindows, so the manifest's adjustResize is
         // inert and nothing else would lift the "Verify and save" button --
         // which sits *below* the API-key field -- clear of the keyboard.

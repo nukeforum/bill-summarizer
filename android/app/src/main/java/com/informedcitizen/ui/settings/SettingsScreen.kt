@@ -33,8 +33,11 @@ fun SettingsScreen(
     }
     Scaffold(
         modifier = modifier,
-        // The Scaffold default is systemBars, which excludes the display cutout
-        // and the IME; in an edge-to-edge window both have to be accounted for.
+        // safeDrawing rather than the systemBars-plus-cutout default: it also
+        // carries the IME, which an edge-to-edge window has to account for
+        // itself now that adjustResize is inert (see CongressShell), and it
+        // states the intent rather than inheriting whichever edges the Material
+        // default happens to cover.
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             TopAppBar(

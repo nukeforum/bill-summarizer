@@ -2,9 +2,7 @@ package com.informedcitizen.ui.shell
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
@@ -38,18 +36,15 @@ fun CongressShell(
         // never surface the IME inset here. Padding the whole shell reproduces
         // adjustResize: bar and content both come to rest above the keyboard.
         modifier = Modifier.imePadding(),
-        // The default (systemBars) excludes displayCutout, which in landscape
-        // sits on the long edge outside the system bars -- content laid out
-        // edge-to-edge then renders under the camera.
+        // safeDrawing rather than the systemBars-plus-cutout default: it is the
+        // one that also carries the IME, and it states the intent rather than
+        // inheriting whichever edges the Material default happens to cover.
         contentWindowInsets = WindowInsets.safeDrawing,
         bottomBar = {
-            NavigationBar(
-                // NavigationBarDefaults.windowInsets is systemBars-only for the
-                // same reason as above; in landscape the cutout can overlap the
-                // leading tab.
-                windowInsets = WindowInsets.safeDrawing
-                    .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
-            ) {
+            // NavigationBarDefaults.windowInsets already covers the horizontal
+            // and bottom edges including the display cutout; the IME is handled
+            // once, above, by imePadding.
+            NavigationBar {
                 NavigationBarItem(
                     selected = selected == ShellTab.Bills,
                     onClick = { selected = ShellTab.Bills },
