@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -150,12 +151,26 @@ internal fun MemberDetailContent(
     // Reset to the member's default tab when a different member loads
     // (bioguideId changes); keep the user's tab choice within one member.
     var tab by remember(state.member?.bioguideId) { mutableIntStateOf(defaultMemberDetailTab(state)) }
+    val listState = rememberLazyListState()
+    // All three tabs share one list, so a tab switch keeps the scroll offset of
+    // the tab it left — and the pinned tab row makes switching reachable from
+    // deep in a long record, where that offset lands the new tab clamped near
+    // its end. Scroll back to the tab row so the chosen tab starts at the top.
+    // Tracked against the last applied tab rather than keyed bare on `tab`, so
+    // opening a profile does not scroll its card away before it is read.
+    var appliedTab by remember(state.member?.bioguideId) { mutableIntStateOf(tab) }
+    LaunchedEffect(tab) {
+        if (appliedTab != tab) {
+            appliedTab = tab
+            listState.scrollToItem(tabRowIndex(tab))
+        }
+    }
 
     val member = state.member
     val containerModifier = Modifier.padding(innerPadding).fillMaxSize()
     when {
         state.isLoading -> Column(modifier = containerModifier) { CircularProgressIndicator() }
-        member != null -> LazyColumn(modifier = containerModifier) {
+        member != null -> LazyColumn(state = listState, modifier = containerModifier) {
             item(key = "member-card") {
                 MemberCard(
                     member = member,
@@ -167,9 +182,7 @@ internal fun MemberDetailContent(
                     upForElection = state.ballotBadge,
                 )
             }
-            // The search field only filters the legislation tabs, so
-            // hide it on the votes tab where it would be a no-op.
-            if (tab != TAB_VOTES) {
+            if (tabHasSearchField(tab)) {
                 item(key = "search") {
                     BillSearchField(
                         query = state.searchQuery,
@@ -212,6 +225,19 @@ internal fun MemberDetailContent(
         }
     }
 }
+
+/**
+ * Whether [tab] shows the search field. It only filters the legislation tabs,
+ * so the votes tab hides it rather than offering a no-op.
+ */
+private fun tabHasSearchField(tab: Int): Boolean = tab != TAB_VOTES
+
+/**
+ * Index of the pinned tab row within the profile list: after the member card,
+ * which is always the first item, and after the search field on the tabs that
+ * [tabHasSearchField] shows one for.
+ */
+private fun tabRowIndex(tab: Int): Int = 1 + if (tabHasSearchField(tab)) 1 else 0
 
 /** The rows under the tab bar for whichever [tab] is selected. */
 private fun LazyListScope.memberDetailTabBody(

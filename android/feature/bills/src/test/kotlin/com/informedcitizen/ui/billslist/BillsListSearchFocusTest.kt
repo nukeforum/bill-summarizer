@@ -7,6 +7,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -20,6 +22,7 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.informedcitizen.pipeline.model.Bill
 import kotlinx.coroutines.flow.flowOf
+import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -48,14 +51,30 @@ class BillsListSearchFocusTest {
     @get:Rule
     val composeRule = createComposeRule()
 
+    private var focusManager: FocusManager? = null
+
+    /**
+     * Hands focus back before the rule tears the content down. A test that ends
+     * with a focused, typed-into text field leaves the Robolectric window in a
+     * state the next Compose test in the same JVM fork inherits — it comes up
+     * measuring 0x0, which fails every later render test in the module for
+     * reasons that have nothing to do with what they assert.
+     */
+    @After
+    fun releaseFocus() {
+        focusManager?.let { composeRule.runOnIdle { it.clearFocus(force = true) } }
+        composeRule.waitForIdle()
+    }
+
     @Composable
     private fun Subject() {
+        focusManager = LocalFocusManager.current
         var query by remember { mutableStateOf("") }
         // Remembered, not rebuilt per composition: this subject recomposes on
         // every keystroke, and a fresh flow each time would re-collect the
         // paging stream and leak a collector per character — which starves the
         // LazyPagingItems of any test that shares the JVM fork afterwards.
-        val paged = remember { flowOf(PAGED_DATA) }
+        val paged = remember { flowOf(pagedData()) }
         val items = paged.collectAsLazyPagingItems()
         MaterialTheme {
             BillsListContent(
@@ -107,7 +126,7 @@ class BillsListSearchFocusTest {
 
         val BILL = billFixture("hr-1", title = BILL_TITLE)
 
-        val PAGED_DATA: PagingData<Bill> = PagingData.from(
+        fun pagedData(): PagingData<Bill> = PagingData.from(
             listOf(BILL),
             sourceLoadStates = LoadStates(
                 refresh = LoadState.NotLoading(endOfPaginationReached = true),

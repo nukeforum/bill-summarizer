@@ -89,5 +89,9 @@ internal fun loadedMemberDetailState(
     searchQuery = searchQuery,
 )
 
-/** Rows per tab in [loadedMemberDetailState]. */
-internal const val RECORD_DEPTH = 6
+/**
+ * Rows per tab in [loadedMemberDetailState] — deep enough that a short window
+ * scrolled to the last row of one tab is scrolled past the last row of another,
+ * which is what makes a shared scroll offset across a tab switch observable.
+ */
+internal const val RECORD_DEPTH = 10

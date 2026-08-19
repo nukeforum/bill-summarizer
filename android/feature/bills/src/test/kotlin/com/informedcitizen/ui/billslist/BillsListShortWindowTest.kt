@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -64,15 +65,12 @@ class BillsListShortWindowTest {
 
     @Composable
     private fun Subject(innerPadding: PaddingValues, fontScale: Float = 1f) {
-        val data = PagingData.from(
-            listOf(billFixture("hr-1", title = BILL_TITLE)),
-            sourceLoadStates = LoadStates(
-                refresh = LoadState.NotLoading(endOfPaginationReached = true),
-                prepend = LoadState.NotLoading(endOfPaginationReached = true),
-                append = LoadState.NotLoading(endOfPaginationReached = true),
-            ),
-        )
-        val items = flowOf(data).collectAsLazyPagingItems()
+        // Remembered, not rebuilt per composition: a fresh flow would re-collect
+        // the paging stream on every recomposition and leak a collector each
+        // time — which starves the LazyPagingItems of any test that shares the
+        // JVM fork afterwards (see BillsListSearchFocusTest).
+        val paged = remember { flowOf(PAGED_DATA) }
+        val items = paged.collectAsLazyPagingItems()
         val density = LocalDensity.current
         CompositionLocalProvider(
             LocalDensity provides Density(density.density, fontScale),
@@ -153,5 +151,14 @@ class BillsListShortWindowTest {
 
         /** Android's largest accessibility font scale (200%). */
         const val LARGEST_FONT_SCALE = 2f
+
+        val PAGED_DATA: PagingData<Bill> = PagingData.from(
+            listOf(billFixture("hr-1", title = BILL_TITLE)),
+            sourceLoadStates = LoadStates(
+                refresh = LoadState.NotLoading(endOfPaginationReached = true),
+                prepend = LoadState.NotLoading(endOfPaginationReached = true),
+                append = LoadState.NotLoading(endOfPaginationReached = true),
+            ),
+        )
     }
 }
