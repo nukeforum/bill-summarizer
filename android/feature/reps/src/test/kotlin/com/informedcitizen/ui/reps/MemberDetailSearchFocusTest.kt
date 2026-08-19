@@ -9,13 +9,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -42,10 +39,6 @@ class MemberDetailSearchFocusTest {
 
     @get:Rule
     val composeRule = createComposeRule()
-
-    /** The one vertically scrolling container — the profile list itself. */
-    private val profileList =
-        SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
 
     private var focusManager: FocusManager? = null
 
@@ -85,9 +78,6 @@ class MemberDetailSearchFocusTest {
 
         // The field is hidden on the votes tab, where it would be a no-op.
         composeRule.onNodeWithText(SPONSORED_TAB, substring = true).performClick()
-        // Switching tabs parks the pinned tab row at the top of the list, so the
-        // search field above it starts off-screen; scroll it back into view.
-        composeRule.onNode(profileList).performScrollToKey("search")
 
         val field = composeRule.onNodeWithText(SEARCH_PLACEHOLDER)
         field.performClick()

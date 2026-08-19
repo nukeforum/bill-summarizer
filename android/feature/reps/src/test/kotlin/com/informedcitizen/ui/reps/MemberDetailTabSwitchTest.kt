@@ -7,6 +7,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -85,7 +86,45 @@ class MemberDetailTabSwitchTest {
         composeRule.onNodeWithText(VOTES_TAB, substring = true).assertIsDisplayed()
     }
 
+    /**
+     * The corrective scroll is for readers who are past the tab row. From the
+     * top of the profile there is nothing to correct, and scrolling anyway would
+     * hide the member card and — on the legislation tabs — the search field that
+     * is the only way to filter the tab just chosen.
+     */
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-port")
+    fun `switching tabs from an unscrolled profile keeps the card and the search field`() {
+        composeRule.setContent { Subject() }
+
+        composeRule.onNodeWithText(SPONSORED_TAB, substring = true).performClick()
+
+        composeRule.onNodeWithText(MEMBER_NAME).assertIsDisplayed()
+        composeRule.onNodeWithText(SEARCH_PLACEHOLDER).assertIsDisplayed()
+    }
+
+    /**
+     * Rotation recreates the activity. `rememberLazyListState` saves the scroll
+     * offset, so the tab it was taken in has to be saved too — otherwise the
+     * profile comes back on its default tab with the other tab's offset applied
+     * to it, dropping the reader deep into a record they never scrolled.
+     */
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land")
+    fun `a configuration change keeps the reader in the tab they scrolled`() {
+        val restorationTester = StateRestorationTester(composeRule)
+        restorationTester.setContent { Subject() }
+        composeRule.onNodeWithText(SPONSORED_TAB, substring = true).performClick()
+        composeRule.onNode(profileList).performScrollToNode(hasText(LAST_SPONSORED_TITLE))
+
+        restorationTester.emulateSavedInstanceStateRestore()
+
+        composeRule.onNodeWithText(LAST_SPONSORED_TITLE).assertIsDisplayed()
+    }
+
     private companion object {
+        const val MEMBER_NAME = "Maria Cantwell"
+        const val SEARCH_PLACEHOLDER = "Search bills by topic or keyword"
         const val VOTES_TAB = "Voting record ("
         const val SPONSORED_TAB = "Sponsored ("
         const val FIRST_VOTE_TITLE = "Recorded vote 1"

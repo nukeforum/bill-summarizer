@@ -34,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -150,19 +151,29 @@ internal fun MemberDetailContent(
 ) {
     // Reset to the member's default tab when a different member loads
     // (bioguideId changes); keep the user's tab choice within one member.
-    var tab by remember(state.member?.bioguideId) { mutableIntStateOf(defaultMemberDetailTab(state)) }
+    // Saved alongside the list state, which `rememberLazyListState` already
+    // persists: restoring a scroll offset without the tab it belongs to would
+    // apply one tab's position to another tab's rows after a rotation.
+    var tab by rememberSaveable(state.member?.bioguideId) {
+        mutableIntStateOf(defaultMemberDetailTab(state))
+    }
     val listState = rememberLazyListState()
     // All three tabs share one list, so a tab switch keeps the scroll offset of
     // the tab it left — and the pinned tab row makes switching reachable from
     // deep in a long record, where that offset lands the new tab clamped near
-    // its end. Scroll back to the tab row so the chosen tab starts at the top.
-    // Tracked against the last applied tab rather than keyed bare on `tab`, so
-    // opening a profile does not scroll its card away before it is read.
+    // its end. Scroll back to the tab row so the chosen tab starts at the top,
+    // but only from past it: a reader still on the profile card keeps the card
+    // and the tab's own search field in view. Tracked against the last applied
+    // tab rather than keyed bare on `tab`, so opening a profile does not scroll
+    // its card away before it is read.
     var appliedTab by remember(state.member?.bioguideId) { mutableIntStateOf(tab) }
     LaunchedEffect(tab) {
         if (appliedTab != tab) {
             appliedTab = tab
-            listState.scrollToItem(tabRowIndex(tab))
+            val target = tabRowIndex(tab)
+            if (listState.firstVisibleItemIndex > target) {
+                listState.scrollToItem(target)
+            }
         }
     }
 
