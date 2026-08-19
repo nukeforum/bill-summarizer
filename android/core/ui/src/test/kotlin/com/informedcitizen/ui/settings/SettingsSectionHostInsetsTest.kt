@@ -124,15 +124,21 @@ class SettingsSectionHostInsetsTest {
         val rootBottom = composeRule.onRoot().fetchSemanticsNode().boundsInRoot.bottom
         val lastRow = "Row ${ROW_COUNT - 1}"
 
-        // Mid-scroll the rows pass through the inset band rather than stopping
-        // at its edge — that is the whole point of moving it inside.
+        // Mid-scroll a row has to remain visible *inside* the bottom inset band
+        // rather than being clipped at its top edge — that is the whole point
+        // of moving the inset inside the scroll container. Row 3 straddles the
+        // band at this offset, so its visible bounds reach the window bottom
+        // when the inset scrolls through and stop at `rootBottom - BOTTOM_INSET`
+        // when it is a reserved dead band.
         scroller().performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 40f) }
         composeRule.waitForIdle()
-        val firstRowBottomMidScroll = composeRule.onNodeWithText("Row 0")
+        val straddlingRowBottom = composeRule.onNodeWithText("Row 3")
             .fetchSemanticsNode().boundsInRoot.bottom
         assertTrue(
-            "no row ever entered the bottom inset band, so it is reserved rather than scrolled through",
-            firstRowBottomMidScroll > TOP_INSET,
+            "mid-scroll the lowest visible row is cut off at $straddlingRowBottom, above the " +
+                "${BOTTOM_INSET}dp band ending at $rootBottom, so the inset is reserved rather " +
+                "than scrolled through",
+            straddlingRowBottom > rootBottom - BOTTOM_INSET + 1,
         )
 
         scrollToEnd()

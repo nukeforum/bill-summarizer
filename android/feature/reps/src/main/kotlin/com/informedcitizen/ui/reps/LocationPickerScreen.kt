@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -41,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -113,6 +116,7 @@ private val ALL_STATES = listOf(
 fun LocationPickerScreen(
     onSaved: () -> Unit,
     modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(),
     viewModel: LocationPickerViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -129,6 +133,7 @@ fun LocationPickerScreen(
     LocationPickerContent(
         state = state,
         modifier = modifier,
+        contentPadding = contentPadding,
         onSelectState = viewModel::selectState,
         onSelectMode = viewModel::selectMode,
         onSelectDistrict = viewModel::selectDistrict,
@@ -155,20 +160,26 @@ internal fun LocationPickerContent(
     onConfirmZipSave: () -> Unit,
     onDismissZipConfirm: () -> Unit,
     modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(),
 ) {
     var stateExpanded by remember { mutableStateOf(false) }
+    val layoutDirection = LocalLayoutDirection.current
 
+    // Only the top inset is layout padding; the bottom one is folded into the
+    // scroll container's inner padding so the form bleeds under the navigation
+    // bar while scrolling and still comes to rest clear of it. The horizontal
+    // insets add to the gutter rather than replacing it, so a landscape
+    // display cutout can't clip the fields.
     Column(
         modifier = modifier
             .fillMaxSize()
+            .padding(top = contentPadding.calculateTopPadding())
             .verticalScroll(rememberScrollState())
             .padding(
-                paddingValues = PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = 16.dp,
-                    bottom = 16.dp,
-                ),
+                start = 16.dp + contentPadding.calculateStartPadding(layoutDirection),
+                end = 16.dp + contentPadding.calculateEndPadding(layoutDirection),
+                top = 16.dp,
+                bottom = 16.dp + contentPadding.calculateBottomPadding(),
             ),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {

@@ -1,7 +1,6 @@
 package com.informedcitizen.ui.reps
 
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,11 +22,12 @@ fun RepsTab(
     var showPicker by remember { mutableStateOf(false) }
     val effectivePicker = showPicker || state == RepsListUiState.NoLocation
     if (effectivePicker) {
-        // The picker is a form, not a scroll container that wants to bleed
-        // under the bars, so the shell's insets stay plain layout padding here.
+        // Both branches hand the shell's insets down as PaddingValues so each
+        // one folds the bottom edge into its own scroll container.
         LocationPickerScreen(
             onSaved = { showPicker = false },
-            modifier = modifier.padding(contentPadding),
+            modifier = modifier,
+            contentPadding = contentPadding,
         )
     } else {
         RepsListScreen(
