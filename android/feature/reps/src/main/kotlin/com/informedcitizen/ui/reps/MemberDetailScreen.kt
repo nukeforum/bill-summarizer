@@ -178,7 +178,12 @@ internal fun MemberDetailContent(
     // its card away before it is read. Saved too, so a restore that lands on a
     // different tab than the offset was taken in still sees the mismatch.
     var appliedTab by rememberSaveable { mutableIntStateOf(tab) }
-    LaunchedEffect(tab) {
+    LaunchedEffect(tab, state.member != null) {
+        // Before the member arrives `tab` is only the empty state's default, not
+        // anything the reader chose; letting it reach the guard would treat the
+        // load that follows as a tab switch and scroll away the offset that was
+        // just restored.
+        if (state.member == null) return@LaunchedEffect
         if (appliedTab != tab) {
             appliedTab = tab
             val target = tabRowIndex(tab)

@@ -165,21 +165,62 @@ class MemberDetailTabSwitchTest {
     }
 
     /**
-     * The other half of the restore contract: when the choice does not apply to
-     * the member that eventually loads, the tab falls back to that member's
-     * default — and the restored offset then belongs to a tab the reader is no
-     * longer on, so the corrective scroll has to run rather than be suppressed
-     * by a guard that re-initialised itself to the recomputed tab.
+     * The reader who never touches the tab row is the common one, and the tab
+     * they are left on is not a choice — it is whatever the loaded record makes
+     * the default. That default is computed from an empty state during the frame
+     * before load() answers, where it is Sponsored rather than the voting record,
+     * so it must not be mistaken for a tab switch: doing so scrolls away the very
+     * offset the restore just brought back.
      */
     @Test
     @Config(qualifiers = "w891dp-h411dp-land")
-    fun `a restore that loads a different member corrects the foreign offset`() {
+    fun `a process death restore keeps a reader who never chose a tab where they were`() {
         val restorationTester = StateRestorationTester(composeRule)
-        var state by mutableStateOf(loadedMemberDetailState())
+        var loaded by mutableStateOf(true)
         restorationTester.setContent {
             MaterialTheme {
                 MemberDetailContent(
-                    state = state,
+                    state = if (loaded) loadedMemberDetailState() else MemberDetailUiState(),
+                    innerPadding = PaddingValues(top = 88.dp, bottom = 80.dp),
+                    onLegislationClick = {},
+                    onCallPhone = {},
+                    onOpenUrl = {},
+                )
+            }
+        }
+        composeRule.onNode(profileList).performScrollToNode(hasText(LAST_VOTE_TITLE))
+
+        loaded = false
+        restorationTester.emulateSavedInstanceStateRestore()
+        composeRule.waitForIdle()
+        loaded = true
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(LAST_VOTE_TITLE).assertIsDisplayed()
+    }
+
+    /**
+     * The other half of the restore contract: saved state coming back onto a
+     * profile that is already showing a different member. The stored choice
+     * belongs to the member that is gone, so the tab falls back to the new
+     * member's default and the restored offset now belongs to a tab the reader
+     * is not on — the correction has to run off the tab the offset was taken in,
+     * which is only still known because it is saved alongside it.
+     *
+     * The member is swapped through a plain captured variable rather than a
+     * snapshot state so that no composition observes it before the restore: the
+     * point of the case is a restore that comes back already loaded, with no
+     * member-less frame in between.
+     */
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land")
+    fun `a restore onto a different member corrects the foreign offset`() {
+        val restorationTester = StateRestorationTester(composeRule)
+        var current = loadedMemberDetailState()
+        restorationTester.setContent {
+            MaterialTheme {
+                MemberDetailContent(
+                    state = current,
                     innerPadding = PaddingValues(top = 88.dp, bottom = 80.dp),
                     onLegislationClick = {},
                     onCallPhone = {},
@@ -190,10 +231,8 @@ class MemberDetailTabSwitchTest {
         composeRule.onNodeWithText(SPONSORED_TAB, substring = true).performClick()
         composeRule.onNode(profileList).performScrollToNode(hasText(LAST_SPONSORED_TITLE))
 
-        state = MemberDetailUiState()
+        current = loadedMemberDetailState(bioguideId = OTHER_ID, name = OTHER_NAME)
         restorationTester.emulateSavedInstanceStateRestore()
-        composeRule.waitForIdle()
-        state = loadedMemberDetailState(bioguideId = OTHER_ID, name = OTHER_NAME)
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText(FIRST_VOTE_TITLE).assertIsDisplayed()
