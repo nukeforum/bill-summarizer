@@ -35,6 +35,15 @@
         </intent>
     </queries>
 
+    <!--
+      android:windowSoftInputMode="adjustResize" below is inert as long as
+      MainActivity calls enableEdgeToEdge(), which clears
+      decorFitsSystemWindows and so stops the window resizing for the IME. It
+      is kept because it is still the right declaration if that ever changes,
+      but nothing should rely on it: the keyboard is accounted for in Compose
+      instead — CongressShell's imePadding, and WindowInsets.safeDrawing on the
+      screens that own their own Scaffold.
+    -->
     <application
         android:name=".InformedCitizenApp"
         android:allowBackup="true"
