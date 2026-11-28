@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-28T15:07:00Z",
+  "generated_at": "2026-11-28T19:48:51Z",
   "current_congress": 119,
   "congresses": [
     {
@@ -124,12 +124,12 @@
     },
     {
       "congress": 107,
-      "bill_count": 508,
+      "bill_count": 594,
       "first_action_date": "2001-01-03",
       "last_action_date": "2002-12-19",
       "manifest_path": "congress107_bills.json",
       "is_current": false,
-      "backfill_complete": false,
+      "backfill_complete": true,
       "shard_index_path": null
     }
   ]
