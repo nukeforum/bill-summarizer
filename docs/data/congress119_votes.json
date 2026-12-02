@@ -1,8 +1,286 @@
 {
-  "generated_at": "2026-11-30T19:38:10Z",
+  "generated_at": "2026-12-02T03:20:38Z",
   "congress": 119,
-  "vote_count": 1626,
+  "vote_count": 1635,
   "votes": [
+    {
+      "id": "house-119-2-333",
+      "chamber": "house",
+      "session": 2,
+      "roll_number": 333,
+      "date": "2026-12-01",
+      "question": "On Motion to Suspend the Rules and Pass, as Amended",
+      "result": "Passed",
+      "bill_id": "hr185-119",
+      "totals": {
+        "yea": 419,
+        "nay": 4,
+        "present": 0,
+        "not_voting": 10
+      },
+      "party_split": {
+        "yea": {
+          "D": 210,
+          "I": 1,
+          "R": 208
+        },
+        "nay": {
+          "R": 4
+        },
+        "not_voting": {
+          "D": 4,
+          "R": 6
+        }
+      },
+      "path": "votes/congress119/house-2-333.json"
+    },
+    {
+      "id": "house-119-2-332",
+      "chamber": "house",
+      "session": 2,
+      "roll_number": 332,
+      "date": "2026-12-01",
+      "question": "On Motion to Concur in the Senate Amendment",
+      "result": "Passed",
+      "bill_id": "hr2347-119",
+      "totals": {
+        "yea": 249,
+        "nay": 176,
+        "present": 0,
+        "not_voting": 8
+      },
+      "party_split": {
+        "yea": {
+          "D": 46,
+          "I": 1,
+          "R": 202
+        },
+        "nay": {
+          "D": 165,
+          "R": 11
+        },
+        "not_voting": {
+          "D": 3,
+          "R": 5
+        }
+      },
+      "path": "votes/congress119/house-2-332.json"
+    },
+    {
+      "id": "house-119-2-331",
+      "chamber": "house",
+      "session": 2,
+      "roll_number": 331,
+      "date": "2026-12-01",
+      "question": "On Agreeing to the Resolution",
+      "result": "Passed",
+      "bill_id": "hres1678-119",
+      "totals": {
+        "yea": 213,
+        "nay": 210,
+        "present": 0,
+        "not_voting": 10
+      },
+      "party_split": {
+        "yea": {
+          "D": 1,
+          "I": 1,
+          "R": 211
+        },
+        "nay": {
+          "D": 209,
+          "R": 1
+        },
+        "not_voting": {
+          "D": 4,
+          "R": 6
+        }
+      },
+      "path": "votes/congress119/house-2-331.json"
+    },
+    {
+      "id": "house-119-2-330",
+      "chamber": "house",
+      "session": 2,
+      "roll_number": 330,
+      "date": "2026-12-01",
+      "question": "On Ordering the Previous Question",
+      "result": "Passed",
+      "bill_id": "hres1678-119",
+      "totals": {
+        "yea": 214,
+        "nay": 211,
+        "present": 0,
+        "not_voting": 8
+      },
+      "party_split": {
+        "yea": {
+          "I": 1,
+          "R": 213
+        },
+        "nay": {
+          "D": 211
+        },
+        "not_voting": {
+          "D": 3,
+          "R": 5
+        }
+      },
+      "path": "votes/congress119/house-2-330.json"
+    },
+    {
+      "id": "senate-119-2-282",
+      "chamber": "senate",
+      "session": 2,
+      "roll_number": 282,
+      "date": "2026-12-01",
+      "question": "On the Nomination",
+      "result": "Nomination Confirmed",
+      "bill_id": null,
+      "totals": {
+        "yea": 52,
+        "nay": 46,
+        "present": 0,
+        "not_voting": 2
+      },
+      "party_split": {
+        "yea": {
+          "R": 52
+        },
+        "nay": {
+          "D": 44,
+          "I": 2
+        },
+        "not_voting": {
+          "D": 1,
+          "R": 1
+        }
+      },
+      "path": "votes/congress119/senate-2-282.json"
+    },
+    {
+      "id": "senate-119-2-281",
+      "chamber": "senate",
+      "session": 2,
+      "roll_number": 281,
+      "date": "2026-12-01",
+      "question": "On the Nomination",
+      "result": "Nomination Confirmed",
+      "bill_id": null,
+      "totals": {
+        "yea": 53,
+        "nay": 46,
+        "present": 0,
+        "not_voting": 1
+      },
+      "party_split": {
+        "yea": {
+          "R": 53
+        },
+        "nay": {
+          "D": 44,
+          "I": 2
+        },
+        "not_voting": {
+          "D": 1
+        }
+      },
+      "path": "votes/congress119/senate-2-281.json"
+    },
+    {
+      "id": "house-119-2-329",
+      "chamber": "house",
+      "session": 2,
+      "roll_number": 329,
+      "date": "2026-11-30",
+      "question": "On Motion to Suspend the Rules and Pass, as Amended",
+      "result": "Passed",
+      "bill_id": "hr3100-119",
+      "totals": {
+        "yea": 390,
+        "nay": 1,
+        "present": 0,
+        "not_voting": 42
+      },
+      "party_split": {
+        "yea": {
+          "D": 193,
+          "I": 1,
+          "R": 196
+        },
+        "nay": {
+          "D": 1
+        },
+        "not_voting": {
+          "D": 20,
+          "R": 22
+        }
+      },
+      "path": "votes/congress119/house-2-329.json"
+    },
+    {
+      "id": "house-119-2-328",
+      "chamber": "house",
+      "session": 2,
+      "roll_number": 328,
+      "date": "2026-11-30",
+      "question": "On Motion to Suspend the Rules and Pass",
+      "result": "Passed",
+      "bill_id": "s4394-119",
+      "totals": {
+        "yea": 352,
+        "nay": 44,
+        "present": 0,
+        "not_voting": 37
+      },
+      "party_split": {
+        "yea": {
+          "D": 197,
+          "I": 1,
+          "R": 154
+        },
+        "nay": {
+          "R": 44
+        },
+        "not_voting": {
+          "D": 17,
+          "R": 20
+        }
+      },
+      "path": "votes/congress119/house-2-328.json"
+    },
+    {
+      "id": "senate-119-2-280",
+      "chamber": "senate",
+      "session": 2,
+      "roll_number": 280,
+      "date": "2026-11-30",
+      "question": "On the Nomination",
+      "result": "Nomination Confirmed",
+      "bill_id": null,
+      "totals": {
+        "yea": 59,
+        "nay": 36,
+        "present": 0,
+        "not_voting": 5
+      },
+      "party_split": {
+        "yea": {
+          "D": 9,
+          "I": 1,
+          "R": 49
+        },
+        "nay": {
+          "D": 35,
+          "I": 1
+        },
+        "not_voting": {
+          "D": 1,
+          "R": 4
+        }
+      },
+      "path": "votes/congress119/senate-2-280.json"
+    },
     {
       "id": "senate-119-2-279",
       "chamber": "senate",
